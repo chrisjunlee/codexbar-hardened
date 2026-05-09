@@ -213,6 +213,13 @@ extension SettingsStore {
         let launchAtLogin = userDefaults.object(forKey: "launchAtLogin") as? Bool ?? false
         let debugMenuEnabled = userDefaults.object(forKey: "debugMenuEnabled") as? Bool ?? false
         let debugDisableKeychainAccess: Bool = {
+            if !Self.isRunningTests, KeychainAccessGate.forceDisabledForCustomBuild {
+                userDefaults.set(true, forKey: "debugDisableKeychainAccess")
+                if Self.shouldBridgeSharedDefaults(for: userDefaults) {
+                    Self.sharedDefaults?.set(true, forKey: "debugDisableKeychainAccess")
+                }
+                return true
+            }
             if let stored = userDefaults.object(forKey: "debugDisableKeychainAccess") as? Bool {
                 return stored
             }

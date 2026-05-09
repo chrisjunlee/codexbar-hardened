@@ -4,6 +4,8 @@ import SweetCookieKit
 #endif
 
 public enum KeychainAccessGate {
+    public static let forceDisabledForCustomBuild = true
+
     private static let flagKey = "debugDisableKeychainAccess"
     @TaskLocal private static var taskOverrideValue: Bool?
     private nonisolated(unsafe) static var overrideValue: Bool?
@@ -11,6 +13,7 @@ public enum KeychainAccessGate {
     public nonisolated(unsafe) static var isDisabled: Bool {
         get {
             if let taskOverrideValue { return taskOverrideValue }
+            if Self.forceDisabledForCustomBuild { return true }
             #if DEBUG
             if Self.forcesDisabledUnderTests {
                 return true

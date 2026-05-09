@@ -111,6 +111,23 @@ struct KeychainCacheStoreTests {
         #expect(keys == [cookieA, scopedCookieA])
     }
 
+    @Test
+    func `keychain access gate disables backing cache reads and metadata`() {
+        KeychainAccessGate.withTaskOverrideForTesting(true) {
+            let key = KeychainCacheStore.Key(category: "test", identifier: UUID().uuidString)
+
+            switch KeychainCacheStore.load(key: key, as: TestEntry.self) {
+            case .missing:
+                #expect(true)
+            case .found, .temporarilyUnavailable, .invalid:
+                #expect(Bool(false), "Expected disabled keychain cache reads to behave as a miss")
+            }
+
+            #expect(KeychainCacheStore.clear(key: key) == false)
+            #expect(KeychainCacheStore.keys(category: "test") == [])
+        }
+    }
+
     #if os(macOS)
     @Test
     func `interaction not allowed is treated as temporarily unavailable`() {

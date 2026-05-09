@@ -54,6 +54,10 @@ public enum KeychainCacheStore {
         if let testResult = loadFromTestStore(key: key, as: type) {
             return testResult
         }
+        guard !KeychainAccessGate.isDisabled else {
+            self.log.debug("Keychain cache read skipped because keychain access is disabled (\(key.account))")
+            return .missing
+        }
         #if os(macOS)
         var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -90,6 +94,10 @@ public enum KeychainCacheStore {
         if self.storeInTestStore(key: key, entry: entry) {
             return
         }
+        guard !KeychainAccessGate.isDisabled else {
+            self.log.debug("Keychain cache write skipped because keychain access is disabled (\(key.account))")
+            return
+        }
         #if os(macOS)
         let encoder = Self.makeEncoder()
         guard let data = try? encoder.encode(entry) else {
@@ -97,11 +105,12 @@ public enum KeychainCacheStore {
             return
         }
 
-        let query: [String: Any] = [
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: self.serviceName,
             kSecAttrAccount as String: key.account,
         ]
+        KeychainNoUIQuery.apply(to: &query)
         let updateAttrs: [String: Any] = [
             kSecValueData as String: data,
         ]
@@ -132,12 +141,17 @@ public enum KeychainCacheStore {
         if let removed = self.clearTestStore(key: key) {
             return removed
         }
+        guard !KeychainAccessGate.isDisabled else {
+            self.log.debug("Keychain cache delete skipped because keychain access is disabled (\(key.account))")
+            return false
+        }
         #if os(macOS)
-        let query: [String: Any] = [
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: self.serviceName,
             kSecAttrAccount as String: key.account,
         ]
+        KeychainNoUIQuery.apply(to: &query)
         let status = SecItemDelete(query as CFDictionary)
         if status == errSecSuccess {
             return true
@@ -152,6 +166,10 @@ public enum KeychainCacheStore {
     public static func keys(category: String) -> [Key] {
         if let keys = self.keysFromTestStore(category: category) {
             return keys
+        }
+        guard !KeychainAccessGate.isDisabled else {
+            self.log.debug("Keychain cache listing skipped because keychain access is disabled (\(category))")
+            return []
         }
         #if os(macOS)
         var query: [String: Any] = [
